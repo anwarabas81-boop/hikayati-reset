@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -11,29 +12,99 @@ body{background:#100b10;color:#f4e5c9;font-family:Arial;text-align:center;paddin
 input,button{width:100%;padding:14px;margin-top:15px;box-sizing:border-box;border-radius:9px}
 input{background:#fff;border:0}
 button{background:#e7bd69;border:0;font-weight:bold}
+button:disabled{opacity:.5}
+#msg{line-height:1.8}
 </style>
 </head>
 <body>
 <div class="box">
 <h2>حكاياتي</h2>
 <h3>إعادة تعيين كلمة المرور</h3>
-<input id="password" type="password" placeholder="كلمة المرور الجديدة">
-<button onclick="resetPassword()">حفظ كلمة المرور</button>
-<p id="msg"></p>
+<input id="password" type="password" placeholder="كلمة المرور الجديدة" disabled>
+<button id="save" onclick="resetPassword()" disabled>حفظ كلمة المرور</button>
+<p id="msg">جارٍ التحقق من رابط الاستعادة...</p>
 </div>
 <script>
 const db=supabase.createClient(
 "https://onvuqidxryfwchkwbtim.supabase.co",
-"sb_publishable_RAqClEeVBokWspAljaccUQ_Yza17idf"
+"sb_publishable_RAqClEeVBokWspAljaccUQ_Yza17idf",
+{
+ auth:{
+  detectSessionInUrl:false,
+  persistSession:true,
+  autoRefreshToken:true,
+  flowType:"pkce"
+ }
+}
 );
+
+const msg=document.getElementById("msg");
+
+async function prepareRecovery(){
+ try{
+  const url=new URL(window.location.href);
+  const code=url.searchParams.get("code");
+  const hash=new URLSearchParams(url.hash.substring(1));
+
+  if(code){
+   const {error}=await db.auth.exchangeCodeForSession(code);
+   if(error)throw error;
+  }
+  else if(hash.get("access_token")&&hash.get("refresh_token")){
+   const {error}=await db.auth.setSession({
+    access_token:hash.get("access_token"),
+    refresh_token:hash.get("refresh_token")
+   });
+   if(error)throw error;
+  }
+  else if(url.searchParams.get("token_hash")){
+   const {error}=await db.auth.verifyOtp({
+    token_hash:url.searchParams.get("token_hash"),
+    type:"recovery"
+   });
+   if(error)throw error;
+  }
+
+  const {data,error}=await db.auth.getSession();
+  if(error)throw error;
+
+  if(!data.session){
+   msg.textContent="رابط الاستعادة غير صالح أو انتهت صلاحيته. اطلب رابطاً جديداً.";
+   return;
+  }
+
+  document.getElementById("password").disabled=false;
+  document.getElementById("save").disabled=false;
+  msg.textContent="تم التحقق بنجاح. أدخل كلمة المرور الجديدة ❤️";
+
+ }catch(error){
+  msg.textContent="تعذر التحقق من الرابط: "+error.message;
+ }
+}
 
 async function resetPassword(){
  const password=document.getElementById("password").value;
- const msg=document.getElementById("msg");
- if(password.length<8){msg.textContent="كلمة المرور يجب أن تكون 8 أحرف على الأقل";return;}
+
+ if(password.length<8){
+  msg.textContent="كلمة المرور يجب أن تكون 8 أحرف على الأقل";
+  return;
+ }
+
+ document.getElementById("save").disabled=true;
+ msg.textContent="جارٍ حفظ كلمة المرور...";
+
  const {error}=await db.auth.updateUser({password});
- msg.textContent=error?"فشل التغيير: "+error.message:"تم تغيير كلمة المرور بنجاح ❤️";
+
+ if(error){
+  msg.textContent="فشل التغيير: "+error.message;
+  document.getElementById("save").disabled=false;
+  return;
+ }
+
+ msg.textContent="تم تغيير كلمة المرور بنجاح ❤️";
+ document.getElementById("password").disabled=true;
 }
+prepareRecovery();
 </script>
 </body>
 </html>
