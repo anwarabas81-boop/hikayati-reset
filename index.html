@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>استعادة كلمة مرور حكاياتي</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body{background:#100b10;color:#f4e5c9;font-family:Arial;text-align:center;padding:25px}
+.box{max-width:400px;margin:70px auto;background:#211820;padding:25px;border-radius:18px}
+input,button{width:100%;padding:14px;margin-top:15px;box-sizing:border-box;border-radius:9px}
+input{background:#fff;border:0}
+button{background:#e7bd69;border:0;font-weight:bold}
+</style>
+</head>
+<body>
+<div class="box">
+<h2>حكاياتي</h2>
+<h3>إعادة تعيين كلمة المرور</h3>
+<input id="password" type="password" placeholder="كلمة المرور الجديدة">
+<button onclick="resetPassword()">حفظ كلمة المرور</button>
+<p id="msg"></p>
+</div>
+<script>
+const db=supabase.createClient(
+"https://onvuqidxryfwchkwbtim.supabase.co",
+"sb_publishable_RAqClEeVBokWspAljaccUQ_Yza17idf"
+);
+
+async function resetPassword(){
+ const password=document.getElementById("password").value;
+ const msg=document.getElementById("msg");
+ if(password.length<8){msg.textContent="كلمة المرور يجب أن تكون 8 أحرف على الأقل";return;}
+ const {error}=await db.auth.updateUser({password});
+ msg.textContent=error?"فشل التغيير: "+error.message:"تم تغيير كلمة المرور بنجاح ❤️";
+}
+</script>
+</body>
+</html>
